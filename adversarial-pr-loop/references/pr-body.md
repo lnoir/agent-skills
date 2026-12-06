@@ -11,7 +11,7 @@
 {short prose: the shape of the change, judgement calls made and why}
 
 Size: {estimate} non-test lines estimated, {actual} actual{; if over 2×: what
-grew and the operator's decision to continue}.
+grew and the decision to continue (operator or auto-mode rationale)}.
 
 ## Tests
 
@@ -29,8 +29,10 @@ fail and why}
 
 ## Review
 
-{N} adversarial review rounds; final round clean.
-{Any early stop — churn, size, round cap — and what the operator decided.}
+{N} adversarial review rounds{ + M scoped reviews}; {final round clean /
+stopped at round cap per operator decision}.
+{Any early stop — churn, size, round cap — and the resolution (operator
+decision or auto-mode rationale).}
 
 Known limits (rare findings documented instead of fixed):
 - {limit} — {why it is rare}

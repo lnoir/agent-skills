@@ -1,6 +1,6 @@
 ---
 name: adversarial-pr-loop
-description: Implement tickets with subagents, then run fresh adversarial reviewers until a round comes back clean, then raise the PR. Operator-invoked only — run this loop when explicitly asked to (e.g. /adversarial-pr-loop, or "use the adversarial PR loop"); never adopt it on your own judgement. Suited to sessions with no local worktree (where agent-pairing can't run), and to critical work generally — including as a review stage after an agent-pairing run.
+description: Implement tickets with subagents, then run fresh adversarial reviewers until a round comes back clean, then raise the PR. Supports an optional auto mode (--auto / "in auto mode") that opens a Draft PR before review, self-evaluates size/churn gates before escalating, and merges once clean and CI-green. Operator-invoked only — run this loop (and auto mode) only when explicitly asked (e.g. /adversarial-pr-loop, or "use the adversarial PR loop in auto mode"); never adopt either on your own judgement. Suited to sessions with no local worktree (where agent-pairing can't run), and to critical work generally — including as a review stage after an agent-pairing run.
 ---
 
 # Adversarial PR loop
@@ -20,9 +20,15 @@ No PR is opened until a review round is clean. Do push the branch as a backup
 after each implementer hand-back (a branch push, no PR): in a cloud container
 local commits can vanish when the container is replaced. While no PR exists,
 the backup branch is yours — amending a commit and force-pushing it is fine.
-If the environment's permission rules block force-push (some auto-modes treat
-it as destructive), don't fight it: push a new commit instead. A plain
+If the environment's permission rules block force-push (some permission modes
+treat it as destructive), don't fight it: push a new commit instead. A plain
 fast-forward push costs nothing more than an extra commit.
+
+**Auto mode (`--auto` / "in auto mode"):** when the operator explicitly asks
+for auto mode, read and follow [references/auto-mode.md](references/auto-mode.md).
+It opens a Draft PR before the first review, self-evaluates the size and churn
+gates before escalating, and merges automatically once clean and CI-green.
+Never enable auto mode unless explicitly requested.
 
 ## 1. Plan the tickets
 
@@ -75,15 +81,21 @@ The reviewer prompt (template: [references/reviewer-prompt.md](references/review
   Running things is expected — it may clone, install, and execute test suites
   in its own scratch area.
 - It reviews exactly what the PR will contain (`git diff <base>...HEAD`). After
-  a fix round, it focuses on the new commits, then skims the whole diff.
+  a fix round, it focuses on the new commits, then skims the whole diff. For a
+  **scoped review** (nit-only fixes, a trivial 1–2 line fix, a clean merge from
+  base, a post-PR follow-up, or an auto-mode CI fix), it inspects only the
+  fix/merge commit(s) and verifies each listed item is resolved without
+  regression, rather than re-auditing the whole branch.
 - **The brief:** the ticket's goal, "Done when" and size estimate, verbatim.
   Claims alone let a reviewer check the branch only against itself: round
   after round can harden a mechanism that defeats the ticket's purpose, and
   no one notices because every finding is internally consistent.
 - **Claims to check:** what the branch says it does, so the reviewer verifies
-  claims instead of trusting them.
-- **Previous findings:** a list of them, to confirm they are actually fixed and
-  that the fixes caused no regressions.
+  claims instead of trusting them (for a scoped review, limited to the
+  fix/merge commit(s) or omitted if covered by items to verify).
+- **Items to verify:** prior findings (or follow-up asks, merge conflicts, or CI
+  failures for a scoped review), to confirm each is actually resolved without
+  regressions.
 - **An explicit out-of-scope list:** pre-existing issues already ticketed, and
   settled decisions. Without it, every round re-raises the same things.
 - **Targeted hunts**, for example:
@@ -131,8 +143,20 @@ The reviewer prompt (template: [references/reviewer-prompt.md](references/review
 - Send the fix list back to the **same implementer** (it keeps its context),
   numbered, with the agreed resolution for each item where there was a design
   choice.
-- A trivial fix (a line or two) the orchestrator can make directly. It still
-  gets a review round, scoped to that commit.
+- **Scoped reviews** (used for nit-only rounds, trivial 1–2 line fixes the
+  orchestrator makes directly, clean merges from base, post-PR follow-ups, and
+  auto-mode CI fixes) still use a fresh reviewer, inspecting only the new
+  commit(s):
+  - If a review comes back with *only* nits worth fixing (no blocking or
+    should-fix findings), fix them and run a scoped review of the fix
+    commit(s) rather than another full round.
+  - A clean scoped review satisfies the stop condition. Scoped reviews do not
+    increment the full-round count; record them alongside full rounds in the PR
+    body.
+  - Re-enter the full review loop if the fix widens past the targeted files,
+    the scoped review finds a blocking or should-fix issue, or a second
+    consecutive scoped review still finds nits worth fixing (escalate if
+    already at the round cap).
 - **Prove a regression check catches the bug:** run it against the base commit
   before the fix (a temporary sibling worktree), not just against the fixed
   code. Record the failure rate if it's probabilistic.
@@ -141,36 +165,44 @@ The reviewer prompt (template: [references/reviewer-prompt.md](references/review
 
 ## 5. Stop condition, merge and PR
 
-- **Stop condition:** stop when a round finds nothing worth fixing. Remaining
-  items must be pre-existing, out of scope, or speculative, and must be
-  ticketed, or rare and listed in the PR's known limits.
-- **Round cap:** if round 5 is still producing verified findings, stop looping.
-  Report the open findings and the round history to the operator and ask how to
-  proceed — more rounds, descope, or ship with ticketed known issues. Expect
-  most real bugs in rounds 1–2; rounds 3+ mostly catch regressions introduced
-  by fixes, and small, clean tickets converge in two rounds.
-- **Earlier stops: ask the operator before another round when either fires.**
-  - **Churn:** two rounds in a row whose findings sit in code the previous
+- **Stop condition:** stop when a full round or a scoped review finds nothing
+  worth fixing. Remaining items must be pre-existing, out of scope, or
+  speculative, and must be ticketed, or rare and listed in the PR's known
+  limits.
+- **Round cap:** if round 5 is still producing verified findings worth fixing
+  (other than a nit-only round resolved by a scoped review under §4), stop
+  looping. Report the open findings and the round history to the operator and
+  ask how to proceed — more rounds, descope, or ship with ticketed known
+  issues. Expect most real bugs in rounds 1–2; rounds 3+ mostly catch
+  regressions introduced by fixes, and small, clean tickets converge in two
+  rounds.
+- **Earlier stops: ask the operator before continuing when either fires**
+  (in auto mode, self-evaluate first per
+  [references/auto-mode.md](references/auto-mode.md)):
+  - **Churn:** two full rounds in a row whose findings sit in code the previous
     fix round added. The loop is now hardening its own fixes; the usual way out
     is to remove that mechanism, not to patch it again.
-  - **Size:** the branch's non-test diff passes 2× the ticket's size
-    estimate. Report the estimate, the actual size and what grew, and let the
-    operator choose between descoping and continuing.
+  - **Size:** the branch's non-test diff passes 2× the ticket's size estimate
+    (check this even when a round is clean, before opening or readying the PR).
+    Report the estimate, the actual size and what grew, and let the operator
+    choose between descoping and continuing.
 - **Follow-up fixes after the loop** (the operator's or a PR reviewer's small
-  asks once the PR is open) get one scoped review of the new commit, not a
-  fresh loop. Re-enter the full loop only if the fix grows past the files it
-  was asked to touch.
+  asks once the PR is open) get a scoped review of the new commit, not a fresh
+  loop — re-entering the full loop under the §4 scoped-review rule.
 - **Fix your own commit message** if a reviewer shows it overclaims — amend and
   force-push the backup branch (not allowed once a PR is open), or, if
   force-push is blocked, note the correction in a follow-up commit message.
 - **Merging another branch in.** If a sibling ticket merges first, merge
   `origin/<base>` into the branch with a merge commit, never a rebase.
-  Regenerate lockfiles with tooling. Then run a review round on the merge:
-  conflict resolutions, nothing lost from either side.
+  Regenerate lockfiles with tooling. Then run a scoped review of the merge
+  commit (conflict resolutions, nothing lost from either side) — re-entering
+  the full loop if conflict resolution is non-trivial or under the §4
+  scoped-review rule.
 - **The PR body** (template: [references/pr-body.md](references/pr-body.md))
   contains: ticket links, what changed, before/after test counts, real-run
   results including scenarios that still fail and why, the number of review
-  rounds, and out-of-scope findings with the tickets they went to.
+  rounds (and scoped reviews), and out-of-scope findings with the tickets they
+  went to.
 - **After the PR:**
   - Offer to subscribe to PR activity for CI and review comments.
   - When a PR merges, restart that branch from the latest base before any

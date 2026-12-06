@@ -19,9 +19,12 @@ Builds on `agent-observer`; each role's contract lives in [`roles/`](agent-pairi
 
 ### [adversarial-pr-loop](adversarial-pr-loop/)
 Operator-invoked loop for critical work, and for sessions with no local
-worktree where agent-pairing can't run: implement with subagents, commit locally, then run a **fresh**
-adversarial reviewer each round — findings verified by the orchestrator before
-any fix — until a round comes back clean, and only then raise the PR.
+worktree where agent-pairing can't run: implement with subagents, commit
+locally, then run a **fresh** adversarial reviewer each round — findings
+verified by the orchestrator before any fix — until a round comes back clean,
+and only then raise the PR. Also supports an explicit **auto mode** (`--auto`)
+that opens a Draft PR before review, self-evaluates size/churn gates before
+escalating, and merges once clean and CI-green.
 
 ### [agent-observer](agent-observer/)
 Watch a workspace and audit edits in real time. A background watcher wakes the
