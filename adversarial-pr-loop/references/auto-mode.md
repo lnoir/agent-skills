@@ -31,10 +31,11 @@ implement (subagent) → commit locally → push → open Draft PR
      estimate — or exceeds a previously justified baseline by more than +50% of
      the original estimate — evaluate or escalate per "Self-evaluating
      early-stop gates" before readying the PR.
-  2. **Update the PR body** with the final `What changed`, `Tests`,
-     `Real-run results`, `Size` (actual vs estimate), `Review` (full rounds +
-     scoped reviews, plus any self-resolved gates and their rationale),
-     `Known limits`, and ticketed `Out of scope` items.
+  2. **Update the PR body** with the final `What changed`, `Size` (actual vs
+     estimate), `Checked`, `Not verified`, `Review` (full rounds + scoped
+     reviews, plus any self-resolved gates and their rationale), and any
+     `Known limits` and ticketed `Out of scope` items, within the length
+     [pr-body.md](pr-body.md) gives.
   3. **Mark the Draft PR ready for review** (`gh pr ready`).
   4. **Wait for CI (if configured).** First confirm whether the repo configures
      PR CI (e.g. `.github/workflows/`, other CI config, or check runs on recent

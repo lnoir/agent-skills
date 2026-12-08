@@ -199,10 +199,11 @@ The reviewer prompt (template: [references/reviewer-prompt.md](references/review
   the full loop if conflict resolution is non-trivial or under the §4
   scoped-review rule.
 - **The PR body** (template: [references/pr-body.md](references/pr-body.md))
-  contains: ticket links, what changed, before/after test counts, real-run
-  results including scenarios that still fail and why, the number of review
-  rounds (and scoped reviews), and out-of-scope findings with the tickets they
-  went to.
+  is short and holds what the diff can't show: ticket links, why and what
+  changed, before/after test counts and how the new tests were shown to fail
+  without the change, real-run results, what was not verified or still fails
+  and why, the number of review rounds (and scoped reviews), and out-of-scope
+  findings with the tickets they went to.
 - **After the PR:**
   - Offer to subscribe to PR activity for CI and review comments.
   - When a PR merges, restart that branch from the latest base before any
