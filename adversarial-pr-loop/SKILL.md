@@ -208,6 +208,13 @@ The reviewer prompt (template: [references/reviewer-prompt.md](references/review
   - Offer to subscribe to PR activity for CI and review comments.
   - When a PR merges, restart that branch from the latest base before any
     follow-up work.
+  - **When the PR merges, close the loop in whatever tracker this session
+    uses** before reporting done: finish the items this loop created or
+    claimed, and record, per acceptance criterion, evidence a decision-maker
+    can judge at a glance — the behaviour observed, the measured before/after,
+    the test result, the real run. A link to the PR or commit is context,
+    never the evidence. Follow the tracker's own guide for the rest of the
+    lifecycle.
 
 ## Operational notes
 
